@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { FaShieldAlt, FaArrowLeft } from "react-icons/fa";
-import logo from "../../assets/logos/Tronschool-logo.png";
+import logo from "../../assets/logos/Primadonna-logo.png";
 
 const LAST_UPDATED = "August 2026";
 const CONTACT_EMAIL = "privacy@tronschool.com";
-const SCHOOL_NAME = "TronSchool";
+const SCHOOL_NAME = "Primadonna Pristine School";
 
 function Section({ title, children }) {
   return (
@@ -26,9 +26,9 @@ export default function PrivacyPolicyPage() {
       <div className="bg-sidebar">
         <div className="max-w-3xl mx-auto px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={logo} alt="TronSchool" className="h-8 w-auto brightness-0 invert" />
+            <img src={logo} alt="Primadonna Pristine School" className="h-8 w-auto brightness-0 invert" />
             <span className="text-white font-semibold text-sm tracking-wide">
-              Tron<span className="text-coral">School</span>
+              Primadonna <span className="text-coral">Pristine School</span>
             </span>
           </div>
           <Link

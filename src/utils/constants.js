@@ -1,4 +1,4 @@
-export const APP_NAME = "TronSchool";
+export const APP_NAME = "Primadonna Pristine School";
 
 export const USER_ROLES = {
   ADMIN: "admin",
@@ -7,9 +7,9 @@ export const USER_ROLES = {
   PARENT: "parent",
 };
 
-export const TOKEN_KEY = "tronschool_token";
-export const USER_KEY = "tronschool_user";
-export const CSRF_KEY = "tronschool_csrf";
+export const TOKEN_KEY = "primadonna_token";
+export const USER_KEY = "primadonna_user";
+export const CSRF_KEY = "primadonna_csrf";
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";

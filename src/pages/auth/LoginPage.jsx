@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import { FaEnvelope, FaLock } from "react-icons/fa";
 import Input from "../../components/ui/Input";
 import SubmitButton from "../../components/buttons/SubmitButton";
-import logo from "../../assets/logos/Tronschool-logo.png";
+import logo from "../../assets/logos/Primadonna-logo.png";
 import useAuth from "../../hooks/useAuth";
 
 export default function LoginPage() {
@@ -55,10 +55,10 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-accent-light p-4">
       <div className="bg-white rounded-xl shadow-md border border-gray-100 w-full max-w-md p-8">
         <div className="flex flex-col items-center mb-8">
-          <img src={logo} alt="Tronschool Logo" className="h-12 w-auto mb-4" />
+          <img src={logo} alt="Primadonna Pristine School Logo" className="h-12 w-auto mb-4" />
           <h1 className="text-2xl font-bold text-primary">
-            <span className="text-primary">Tron</span>
-            <span className="text-coral">School</span>
+            <span className="text-primary">Primadonna </span>
+            <span className="text-coral">Pristine School</span>
           </h1>
           <p className="text-sm text-slate-gray mt-2">
             Sign in to your account

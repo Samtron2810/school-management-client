@@ -4,7 +4,7 @@ import { FaLock, FaArrowLeft, FaExclamationTriangle } from "react-icons/fa";
 import toast from "react-hot-toast";
 import Input from "../../components/ui/Input";
 import SubmitButton from "../../components/buttons/SubmitButton";
-import logo from "../../assets/logos/Tronschool-logo.png";
+import logo from "../../assets/logos/Primadonna-logo.png";
 import authService from "../../services/authService";
 
 export default function ResetPasswordPage() {
@@ -66,10 +66,10 @@ export default function ResetPasswordPage() {
       <div className="bg-white rounded-xl shadow-md border border-gray-100 w-full max-w-md p-8">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <img src={logo} alt="TronSchool Logo" className="h-12 w-auto mb-4" />
+          <img src={logo} alt="Primadonna Pristine School Logo" className="h-12 w-auto mb-4" />
           <h1 className="text-2xl font-bold text-primary">
-            <span className="text-primary">Tron</span>
-            <span className="text-coral">School</span>
+            <span className="text-primary">Primadonna </span>
+            <span className="text-coral">Pristine School</span>
           </h1>
         </div>
 

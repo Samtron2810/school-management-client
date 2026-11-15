@@ -183,7 +183,7 @@ export default function ProfilePage() {
       <Card className="mt-6">
         <h2 className="text-base font-semibold text-primary mb-1">Legal</h2>
         <p className="text-xs text-slate-gray mb-4">
-          Review our policies governing use of TronSchool.
+          Review our policies governing use of Primadonna Pristine School.
         </p>
         <div className="flex flex-col sm:flex-row gap-3">
           <Link

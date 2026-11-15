@@ -6,7 +6,7 @@ import {
   FaChevronDown,
   FaBars,
 } from "react-icons/fa";
-import logo from "../../assets/logos/Tronschool-logo.png";
+import logo from "../../assets/logos/Primadonna-logo.png";
 import useAuth from "../../hooks/useAuth";
 import NotificationBell from "./NotificationBell";
 
@@ -55,10 +55,10 @@ export default function Header({ onToggleMobile }) {
           <FaBars className="text-xl text-white" />
         </button>
         <div className="flex items-center gap-2.5">
-          <img src={logo} alt="Tronschool Logo" className="h-8 w-auto" />
+          <img src={logo} alt="Primadonna Pristine School Logo" className="h-8 w-auto brightness-0 invert" />
           <h1 className="text-xl font-bold hidden md:block tracking-wide">
-            <span className="text-white">Tron</span>
-            <span className="text-coral font-bold">School</span>
+            <span className="text-white">Primadonna </span>
+            <span className="text-coral font-bold">Pristine School</span>
           </h1>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FaCheckCircle, FaTimesCircle, FaSpinner } from "react-icons/fa";
-import logo from "../../assets/logos/Tronschool-logo.png";
+import logo from "../../assets/logos/Primadonna-logo.png";
 import api, { unwrap } from "../../services/api";
 import useAuth from "../../hooks/useAuth";
 import authService from "../../services/authService";
@@ -56,10 +56,10 @@ export default function VerifyEmailPage() {
     <div className="min-h-screen flex items-center justify-center bg-accent-light p-4">
       <div className="bg-white rounded-xl shadow-md border border-gray-100 w-full max-w-md p-8 text-center">
         <div className="flex flex-col items-center mb-6">
-          <img src={logo} alt="TronSchool" className="h-10 w-auto mb-3" />
+          <img src={logo} alt="Primadonna Pristine School" className="h-10 w-auto mb-3" />
           <h1 className="text-xl font-bold text-primary">
-            <span className="text-primary">Tron</span>
-            <span className="text-coral">School</span>
+            <span className="text-primary">Primadonna </span>
+            <span className="text-coral">Pristine School</span>
           </h1>
         </div>
 
