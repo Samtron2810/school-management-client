@@ -7,7 +7,9 @@ import studentService from "../../services/studentService";
 import ConfirmDeleteModal from "../../components/modals/ConfirmDeleteModal";
 import useApi from "../../hooks/useApi";
 import { asArray, displayName } from "../../utils/apiData";
-import suggestId from "../../utils/idSuggestion";
+import classService from "../../services/classService";
+import usePickToLoad from "../../hooks/usePickToLoad";
+import { classLabel } from "../../utils/apiData";
 
 import ManagePage from "../../components/ManagePage";
 import FormModal from "../../components/modals/FormModal";
@@ -16,8 +18,6 @@ import Select from "../../components/ui/Select";
 import Textarea from "../../components/ui/Textarea";
 import Button from "../../components/ui/Button";
 import StatusBadge from "../../components/common/StatusBadge";
-
-const ID_PREFIX = "PAR-";
 
 const emptyForm = {
   firstName: "",
@@ -35,40 +35,48 @@ const emptyForm = {
 const emptyLinkForm = { parent: "", student: "", relationship: "" };
 
 export default function ParentManagementPage() {
-  const { data, loading, error, refetch } = useApi(parentService.list);
-  const studentsApi = useApi(studentService.list);
-
-  const [search, setSearch] = useState("");
+  const list = usePickToLoad({
+    storageKey: "parents",
+    fetcher: parentService.list,
+    groupParams: (group) =>
+      group === "nochild" || group === "inactive"
+        ? { status: group }
+        : { class: group },
+  });
+  const { data, loading, error, refetch } = list;
+  const classesApi = useApi(classService.list);
   const [formOpen, setFormOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  // The link picker needs full lists — fetched only when the modal opens.
+  const studentsApi = useApi(studentService.list, [], { skip: !linkOpen });
+  const allParentsApi = useApi(parentService.list, [], { skip: !linkOpen });
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [linkForm, setLinkForm] = useState(emptyLinkForm);
   const [saving, setSaving] = useState(false);
-  const [linkedStudents, setLinkedStudents] = useState([]);
-  const [loadingLinks, setLoadingLinks] = useState(false);
+  const [linkedStudents, setLinkedStudents] = useState({ id: null, rows: [] });
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [linkToUnlink, setLinkToUnlink] = useState(null);
 
   useEffect(() => {
-    if (selected) {
-      setLoadingLinks(true);
-      parentService
-        .getChildren(selected._id)
-        .then((data) => setLinkedStudents(asArray(data)))
-        .catch(() => setLinkedStudents([]))
-        .finally(() => setLoadingLinks(false));
-    } else {
-      setLinkedStudents([]);
-    }
+    if (!selected) return undefined;
+    let cancelled = false;
+    parentService
+      .getChildren(selected._id)
+      .then((res) => !cancelled && setLinkedStudents({ id: selected._id, rows: asArray(res) }))
+      .catch(() => !cancelled && setLinkedStudents({ id: selected._id, rows: [] }));
+    return () => {
+      cancelled = true;
+    };
   }, [selected]);
 
-  // The server auto-generates parent IDs from School Settings when the
-  // field is left blank — pre-fill the next sequential ID as a hint.
+  const loadingLinks = Boolean(selected) && linkedStudents.id !== selected._id;
+  const childRows = selected && !loadingLinks ? linkedStudents.rows : [];
+
+  // Blank parent ID = the server generates the next one.
   const openForm = () => {
     setSelected(null);
-    const existingIds = asArray(data).map((parent) => parent.parentId);
-    setForm({ ...emptyForm, parentId: suggestId(ID_PREFIX, existingIds) });
+    setForm(emptyForm);
     setFormOpen(true);
   };
 
@@ -108,13 +116,22 @@ export default function ParentManagementPage() {
     };
   });
 
-  const filtered = rows.filter((row) =>
-    row.__search.includes(search.toLowerCase()),
-  );
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
-  const parentOptions = rows.map((row) => ({
-    value: row._id,
-    label: row.name,
+  const groupOptions = [
+    ...asArray(classesApi.data).map((c) => ({
+      value: c._id,
+      label: `Parents of ${classLabel(c)}`,
+    })),
+    { value: "nochild", label: "No child linked yet" },
+    { value: "inactive", label: "Inactive parents" },
+  ];
+
+  const parentOptions = asArray(allParentsApi.data).map((parent) => ({
+    value: parent._id,
+    label: displayName(parent.user || parent),
   }));
   const studentOptions = asArray(studentsApi.data).map((student) => ({
     value: student._id,
@@ -190,6 +207,7 @@ export default function ParentManagementPage() {
       toast.success("Parent linked to student");
       setLinkOpen(false);
       setLinkForm(emptyLinkForm);
+      if (!list.idle) refetch();
     } catch {
       // handled by the axios interceptor toast
     } finally {
@@ -204,9 +222,16 @@ export default function ParentManagementPage() {
         subtitle="View parents and link them to students"
         actionLabel="Add Parent"
         onAdd={openForm}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search parents..."
+        pick={{
+          list,
+          name: "parent-group",
+          groupLabel: "Choose a class to view its parents...",
+          options: groupOptions,
+          searchPlaceholder: "Or type 2+ letters to find any parent...",
+          idleTitle: "Pick a class to see its parents",
+          idleHint:
+            "Choose a class, No child linked or Inactive above — or type at least 2 letters to search every parent.",
+        }}
         columns={columns}
         rows={filtered}
         loading={loading}
@@ -342,13 +367,13 @@ export default function ParentManagementPage() {
             </h4>
             {loadingLinks ? (
               <p className="text-xs text-slate-gray">Loading links...</p>
-            ) : linkedStudents.length === 0 ? (
+            ) : childRows.length === 0 ? (
               <p className="text-xs text-slate-gray">
                 No linked students found.
               </p>
             ) : (
               <ul className="space-y-2">
-                {linkedStudents.map((item) => (
+                {childRows.map((item) => (
                   <li
                     key={item._id}
                     className="flex items-center justify-between p-2 rounded-lg bg-gray-50 text-xs"
@@ -425,7 +450,7 @@ export default function ParentManagementPage() {
             await parentService.removeLink(linkToUnlink._id);
             toast.success("Student unlinked successfully");
             const updated = await parentService.getChildren(selected._id);
-            setLinkedStudents(asArray(updated));
+            setLinkedStudents({ id: selected._id, rows: asArray(updated) });
           } catch {
             toast.error("Failed to unlink student");
           } finally {

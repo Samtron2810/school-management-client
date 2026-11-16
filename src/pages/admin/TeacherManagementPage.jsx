@@ -6,7 +6,8 @@ import teacherService from "../../services/teacherService";
 import useApi from "../../hooks/useApi";
 import { asArray, displayName } from "../../utils/apiData";
 import formatDate from "../../utils/formatDate";
-import suggestId from "../../utils/idSuggestion";
+import subjectService from "../../services/subjectService";
+import usePickToLoad from "../../hooks/usePickToLoad";
 
 import ManagePage from "../../components/ManagePage";
 import FormModal from "../../components/modals/FormModal";
@@ -14,8 +15,6 @@ import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import Button from "../../components/ui/Button";
 import StatusBadge from "../../components/common/StatusBadge";
-
-const ID_PREFIX = "TCH-";
 
 const emptyForm = {
   firstName: "",
@@ -33,8 +32,16 @@ const emptyForm = {
 };
 
 export default function TeacherManagementPage() {
-  const { data, loading, error, refetch } = useApi(teacherService.list);
-  const [search, setSearch] = useState("");
+  const list = usePickToLoad({
+    storageKey: "teachers",
+    fetcher: teacherService.list,
+    groupParams: (group) =>
+      group === "unassigned" || group === "inactive"
+        ? { status: group }
+        : { subject: group },
+  });
+  const { data, loading, error, refetch } = list;
+  const subjectsApi = useApi(subjectService.list);
   const [formOpen, setFormOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -61,9 +68,18 @@ export default function TeacherManagementPage() {
     };
   });
 
-  const filtered = rows.filter((row) =>
-    row.__search.includes(search.toLowerCase()),
-  );
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
+
+  const groupOptions = [
+    ...asArray(subjectsApi.data).map((subject) => ({
+      value: subject._id,
+      label: subject.name,
+    })),
+    { value: "unassigned", label: "Unassigned (no subject yet)" },
+    { value: "inactive", label: "Inactive teachers" },
+  ];
 
   const columns = [
     { header: "Name", accessor: "name" },
@@ -97,12 +113,10 @@ export default function TeacherManagementPage() {
   const set = (field) => (e) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
-  // The server auto-generates teacher IDs from School Settings when the
-  // field is left blank — pre-fill the next sequential ID as a hint.
+  // Blank teacher ID = the server generates the next one.
   const openForm = () => {
     setSelected(null);
-    const existingIds = asArray(data).map((teacher) => teacher.teacherId);
-    setForm({ ...emptyForm, teacherId: suggestId(ID_PREFIX, existingIds) });
+    setForm(emptyForm);
     setFormOpen(true);
   };
 
@@ -166,9 +180,16 @@ export default function TeacherManagementPage() {
         subtitle="View and register teachers"
         actionLabel="Add Teacher"
         onAdd={openForm}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search teachers..."
+        pick={{
+          list,
+          name: "teacher-group",
+          groupLabel: "Choose a subject to view...",
+          options: groupOptions,
+          searchPlaceholder: "Or type 2+ letters to find any teacher...",
+          idleTitle: "Pick a subject to see its teachers",
+          idleHint:
+            "Choose a subject, Unassigned or Inactive above — or type at least 2 letters to search every teacher.",
+        }}
         columns={columns}
         rows={filtered}
         loading={loading}

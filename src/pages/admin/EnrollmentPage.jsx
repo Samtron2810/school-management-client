@@ -4,6 +4,8 @@ import { FaEdit, FaTrashAlt } from "react-icons/fa";
 
 import enrollmentService from "../../services/enrollmentService";
 import classService from "../../services/classService";
+import sessionService from "../../services/sessionService";
+import usePickToLoad from "../../hooks/usePickToLoad";
 import useApi from "../../hooks/useApi";
 import { asArray, classLabel, displayName } from "../../utils/apiData";
 
@@ -34,12 +36,25 @@ const emptyForm = {
 const emptyBulkForm = { students: [], schoolClass: "" };
 
 export default function EnrollmentPage() {
-  const { data, loading, error, refetch } = useApi(enrollmentService.list);
+  const sessionsApi = useApi(sessionService.list);
+  const [sessionPick, setSessionPick] = useState("");
+  const sessionList = asArray(sessionsApi.data);
+  // Defaults to the current session; the admin can switch to an old one.
+  const activeSession =
+    sessionPick || sessionList.find((x) => x.isCurrent)?._id || "";
+  const list = usePickToLoad({
+    storageKey: "enrollments",
+    fetcher: enrollmentService.list,
+    groupParams: (group) => ({
+      class: group,
+      ...(activeSession ? { session: activeSession } : {}),
+    }),
+  });
+  const { data, loading, error, refetch } = list;
   // Only students with no class yet this session — keeps the pickers short.
   const unenrolledApi = useApi(enrollmentService.unenrolled);
   const classesApi = useApi(classService.list);
 
-  const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -71,9 +86,9 @@ export default function EnrollmentPage() {
     };
   });
 
-  const filtered = rows.filter((row) =>
-    row.__search.includes(search.toLowerCase()),
-  );
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
   const studentOptions = asArray(unenrolledApi.data).map((student) => ({
     value: student._id,
@@ -230,13 +245,34 @@ export default function EnrollmentPage() {
         subtitle="Enroll students into classes for the current session and term"
         actionLabel="Enroll Student"
         onAdd={openCreate}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search enrollments..."
+        pick={{
+          list,
+          name: "enrollment-class",
+          groupLabel: "Choose a class to view...",
+          options: classOptions,
+          searchPlaceholder: "Or type 2+ letters to find a student...",
+          idleTitle: "Pick a class to see who is enrolled",
+          idleHint:
+            "Choose a class above — or type at least 2 letters to find one student's enrollments.",
+        }}
         toolbar={
-          <Button variant="secondary" onClick={openBulk}>
-            Bulk Enroll
-          </Button>
+          <div className="flex items-center gap-2">
+            <div className="w-40">
+              <Select
+                name="enrollment-session"
+                value={activeSession}
+                onChange={(e) => setSessionPick(e.target.value)}
+                options={sessionList.map((x) => ({
+                  value: x._id,
+                  label: x.name,
+                }))}
+                placeholder="Session"
+              />
+            </div>
+            <Button variant="secondary" onClick={openBulk}>
+              Bulk Enroll
+            </Button>
+          </div>
         }
         columns={columns}
         rows={filtered}

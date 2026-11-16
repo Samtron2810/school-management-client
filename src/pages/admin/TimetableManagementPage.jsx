@@ -33,9 +33,14 @@ const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export default function TimetableManagementPage() {
   const classesApi = useApi(classService.list);
-  const assignmentsApi = useApi(teacherAssignmentService.list);
 
   const [classId, setClassId] = useState("");
+  // Only the chosen class's assignments are fetched.
+  const assignmentsApi = useApi(
+    () => teacherAssignmentService.list({ class: classId }),
+    [classId],
+    { skip: !classId },
+  );
   const [entries, setEntries] = useState(null);
   const [gridError, setGridError] = useState(null);
   const [loadingGrid, setLoadingGrid] = useState(false);
@@ -183,7 +188,7 @@ export default function TimetableManagementPage() {
     }
   };
 
-  if (classesApi.loading || assignmentsApi.loading) {
+  if (classesApi.loading) {
     return <Loader text="Loading timetable data..." />;
   }
   if (classesApi.error || assignmentsApi.error) {

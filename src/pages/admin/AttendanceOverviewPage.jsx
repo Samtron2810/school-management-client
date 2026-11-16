@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 
 import attendanceService from "../../services/attendanceService";
 import teacherAssignmentService from "../../services/teacherAssignmentService";
-import enrollmentService from "../../services/enrollmentService";
+import promotionService from "../../services/promotionService";
 import classService from "../../services/classService";
 import useApi from "../../hooks/useApi";
 import { asArray, classLabel, displayName } from "../../utils/apiData";
@@ -23,8 +23,19 @@ import StatusBadge from "../../components/common/StatusBadge";
 const statuses = ["Present", "Absent", "Late", "Excused"];
 
 export default function AttendanceOverviewPage() {
-  const assignmentsApi = useApi(teacherAssignmentService.list);
-  const enrollmentsApi = useApi(enrollmentService.list);
+  const classesApi = useApi(classService.list);
+  const [classId, setClassId] = useState("");
+  // Only the chosen class's assignments and class list are fetched.
+  const assignmentsApi = useApi(
+    () => teacherAssignmentService.list({ class: classId }),
+    [classId],
+    { skip: !classId },
+  );
+  const rosterApi = useApi(
+    () => promotionService.roster({ fromClass: classId }),
+    [classId],
+    { skip: !classId },
+  );
 
   const today = new Date().toISOString().slice(0, 10);
   const [assignmentId, setAssignmentId] = useState("");
@@ -33,7 +44,10 @@ export default function AttendanceOverviewPage() {
   const [marked, setMarked] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const assignments = asArray(assignmentsApi.data);
+  const assignments = useMemo(
+    () => (classId ? asArray(assignmentsApi.data) : []),
+    [classId, assignmentsApi.data],
+  );
   const assignmentOptions = assignments.map((assignment) => {
     const rawTeacher = assignment.teacher?.user || assignment.teacher;
     const teacherName =
@@ -54,22 +68,12 @@ export default function AttendanceOverviewPage() {
   // Roster = students enrolled in the selected assignment's class
   const roster = useMemo(() => {
     if (!selectedAssignment) return [];
-    const classId =
-      selectedAssignment.schoolClass?._id || selectedAssignment.schoolClass;
-    return asArray(enrollmentsApi.data)
-      .filter((enrollment) => {
-        const enrollmentClass =
-          enrollment.schoolClass?._id || enrollment.schoolClass;
-        return enrollmentClass === classId;
-      })
-      .map((enrollment) => ({
-        studentId: enrollment.student?._id || enrollment.student,
-        name:
-          displayName(enrollment.student?.user || enrollment.student) ||
-          "Student",
-        admissionNumber: enrollment.student?.admissionNumber || "N/A",
-      }));
-  }, [enrollmentsApi.data, selectedAssignment]);
+    return asArray(rosterApi.data?.students).map(({ student }) => ({
+      studentId: student?._id,
+      name: displayName(student?.user || student) || "Student",
+      admissionNumber: student?.admissionNumber || "N/A",
+    }));
+  }, [rosterApi.data, selectedAssignment]);
 
   const loadForDate = async (
     targetAssignmentId = assignmentId,
@@ -176,16 +180,19 @@ export default function AttendanceOverviewPage() {
     },
   ];
 
-  const loading = assignmentsApi.loading || enrollmentsApi.loading;
-  const loadError = assignmentsApi.error || enrollmentsApi.error;
+  const loading = classesApi.loading;
+  const loadError = classesApi.error || assignmentsApi.error || rosterApi.error;
 
   if (loading) return <Loader text="Loading attendance..." />;
   if (loadError)
     return (
       <ErrorState
         onRetry={() => {
-          assignmentsApi.refetch();
-          enrollmentsApi.refetch();
+          classesApi.refetch();
+          if (classId) {
+            assignmentsApi.refetch();
+            rosterApi.refetch();
+          }
         }}
       />
     );
@@ -203,6 +210,18 @@ export default function AttendanceOverviewPage() {
             label: "Mark & Correct",
             content: (
               <PerSubjectView
+                classOptions={asArray(classesApi.data).map((c) => ({
+                  value: c._id,
+                  label: classLabel(c),
+                }))}
+                classId={classId}
+                setClassId={(id) => {
+                  setClassId(id);
+                  setAssignmentId("");
+                  setRecords(null);
+                  setMarked(null);
+                }}
+                assignmentsLoading={assignmentsApi.loading}
                 assignmentOptions={assignmentOptions}
                 assignmentId={assignmentId}
                 setAssignmentId={(id) => {
@@ -234,6 +253,10 @@ export default function AttendanceOverviewPage() {
 
 // The existing per-subject marking flow (teacher assignment based).
 function PerSubjectView({
+  classOptions,
+  classId,
+  setClassId,
+  assignmentsLoading,
   assignmentOptions,
   assignmentId,
   setAssignmentId,
@@ -251,17 +274,30 @@ function PerSubjectView({
   return (
     <>
       <Card className="mb-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <Select
-            label="Class Subject (teacher assignment)"
+            label="Class"
+            name="attendance-class"
+            value={classId}
+            onChange={(e) => setClassId(e.target.value)}
+            options={classOptions}
+            placeholder="Select class"
+          />
+          <Select
+            label="Subject & teacher"
             name="assignment"
             value={assignmentId}
             onChange={(e) => setAssignmentId(e.target.value)}
             options={assignmentOptions}
+            disabled={!classId}
             placeholder={
-              assignmentOptions.length
-                ? "Select class subject"
-                : "No assignments yet"
+              !classId
+                ? "Pick a class first"
+                : assignmentsLoading
+                  ? "Loading..."
+                  : assignmentOptions.length
+                    ? "Select subject"
+                    : "No assignments for this class"
             }
           />
           <Input
@@ -294,8 +330,8 @@ function PerSubjectView({
         <Loader text="Loading records..." />
       ) : records === null ? (
         <EmptyState
-          title="Select a class subject"
-          description="Choose a teacher assignment and a date to view or mark attendance."
+          title="Select a class and subject"
+          description="Choose a class, its subject and a date to view or mark attendance."
         />
       ) : records.length === 0 && roster.length === 0 ? (
         <EmptyState
@@ -448,9 +484,9 @@ function ClassRegisterView() {
 function ClassSummaryView() {
   const classesApi = useApi(classService.list);
   const today = new Date().toISOString().slice(0, 10);
-  const monthAgo = new Date(Date.now() - 30 * 86400000)
-    .toISOString()
-    .slice(0, 10);
+  const monthStart = new Date();
+  monthStart.setDate(monthStart.getDate() - 30);
+  const monthAgo = monthStart.toISOString().slice(0, 10);
   const [classId, setClassId] = useState("");
   const [from, setFrom] = useState(monthAgo);
   const [to, setTo] = useState(today);

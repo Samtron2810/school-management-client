@@ -6,6 +6,7 @@ import teacherAssignmentService from "../../services/teacherAssignmentService";
 import teacherService from "../../services/teacherService";
 import classService from "../../services/classService";
 import subjectService from "../../services/subjectService";
+import usePickToLoad from "../../hooks/usePickToLoad";
 import useApi from "../../hooks/useApi";
 import { asArray, classLabel, displayName } from "../../utils/apiData";
 
@@ -18,15 +19,19 @@ import Button from "../../components/ui/Button";
 const emptyForm = { teacher: "", schoolClass: "", subject: "" };
 
 export default function TeacherAssignmentPage() {
-  const { data, loading, error, refetch } = useApi(
-    teacherAssignmentService.list,
-  );
-  const teachersApi = useApi(teacherService.list);
+  const [formOpen, setFormOpen] = useState(false);
+  const list = usePickToLoad({
+    storageKey: "teacher-assignments",
+    fetcher: teacherAssignmentService.list,
+    groupParams: (group) => ({ class: group }),
+    globalSearch: false,
+  });
+  const { data, loading, error, refetch } = list;
+  // The full teacher list is only needed inside the form.
+  const teachersApi = useApi(teacherService.list, [], { skip: !formOpen });
   const classesApi = useApi(classService.list);
   const subjectsApi = useApi(subjectService.list);
 
-  const [search, setSearch] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -50,9 +55,9 @@ export default function TeacherAssignmentPage() {
     };
   });
 
-  const filtered = rows.filter((row) =>
-    row.__search.includes(search.toLowerCase()),
-  );
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
   const teacherOptions = asArray(teachersApi.data).map((teacher) => ({
     value: teacher._id,
@@ -183,9 +188,17 @@ export default function TeacherAssignmentPage() {
         subtitle="Assign teachers to class subjects: the key used by lessons, attendance and assessments"
         actionLabel="Assign Teacher"
         onAdd={openCreate}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search assignments..."
+        pick={{
+          list,
+          name: "assignment-class",
+          groupLabel: "Choose a class to view...",
+          options: asArray(classesApi.data).map((c) => ({
+            value: c._id,
+            label: classLabel(c),
+          })),
+          idleTitle: "Pick a class to see its teachers",
+          idleHint: "Choose a class above to load its subject-teacher assignments.",
+        }}
         columns={columns}
         rows={filtered}
         loading={loading}

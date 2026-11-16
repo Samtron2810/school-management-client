@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { FaEdit, FaKey, FaUserSlash, FaUserCheck } from "react-icons/fa";
 
 import adminService from "../../services/adminService";
-import useApi from "../../hooks/useApi";
+import usePickToLoad from "../../hooks/usePickToLoad";
 import useAuth from "../../hooks/useAuth";
 import { asArray, displayName } from "../../utils/apiData";
 
@@ -33,9 +33,12 @@ const roleOptions = [
 
 export default function UserManagementPage() {
   const { user: currentUser } = useAuth();
-  const { data, loading, error, refetch } = useApi(adminService.getUsers);
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
+  const list = usePickToLoad({
+    storageKey: "users",
+    fetcher: adminService.getUsers,
+    groupParams: (group) => ({ role: group }),
+  });
+  const { data, loading, error, refetch } = list;
   const [formOpen, setFormOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -64,11 +67,9 @@ export default function UserManagementPage() {
     };
   });
 
-  const filtered = rows.filter(
-    (row) =>
-      row.__search.includes(search.toLowerCase()) &&
-      (!roleFilter || row.role === roleFilter),
-  );
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
   const toggleStatus = async (row) => {
     setStatusBusyId(row._id);
@@ -228,9 +229,16 @@ export default function UserManagementPage() {
         subtitle="All system accounts across roles"
         actionLabel="Create User"
         onAdd={openCreate}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search users..."
+        pick={{
+          list,
+          name: "user-role",
+          groupLabel: "Choose a role to view...",
+          options: roleOptions,
+          searchPlaceholder: "Or type 2+ letters to find any user...",
+          idleTitle: "Pick a role to see its accounts",
+          idleHint:
+            "Choose Admin, Teacher, Student or Parent above — or type at least 2 letters to search every account.",
+        }}
         columns={columns}
         rows={filtered}
         loading={loading}
@@ -238,17 +246,6 @@ export default function UserManagementPage() {
         onRetry={refetch}
         emptyTitle="No users found"
         emptyDescription="Create the first user account."
-        toolbar={
-          <div className="w-full sm:w-48">
-            <Select
-              name="roleFilter"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              options={roleOptions}
-              placeholder="All roles"
-            />
-          </div>
-        }
       />
 
       <FormModal

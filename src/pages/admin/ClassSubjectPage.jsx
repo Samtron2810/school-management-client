@@ -5,6 +5,7 @@ import { FaEdit, FaTrashAlt } from "react-icons/fa";
 import classSubjectService from "../../services/classSubjectService";
 import classService from "../../services/classService";
 import subjectService from "../../services/subjectService";
+import usePickToLoad from "../../hooks/usePickToLoad";
 import useApi from "../../hooks/useApi";
 import { asArray, classLabel } from "../../utils/apiData";
 
@@ -19,11 +20,16 @@ const emptyForm = { schoolClass: "", subject: "", isCompulsory: true };
 const emptyBulkForm = { schoolClass: "", subjects: [], isCompulsory: true };
 
 export default function ClassSubjectPage() {
-  const { data, loading, error, refetch } = useApi(classSubjectService.list);
+  const list = usePickToLoad({
+    storageKey: "class-subjects",
+    fetcher: classSubjectService.list,
+    groupParams: (group) => ({ class: group }),
+    globalSearch: false,
+  });
+  const { data, loading, error, refetch } = list;
   const classesApi = useApi(classService.list);
   const subjectsApi = useApi(subjectService.list);
 
-  const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -33,6 +39,17 @@ export default function ClassSubjectPage() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkForm, setBulkForm] = useState(emptyBulkForm);
   const [bulkSaving, setBulkSaving] = useState(false);
+  // Subjects already linked to the class picked in the bulk modal.
+  const activeClass = bulkOpen
+    ? bulkForm.schoolClass
+    : formOpen
+      ? form.schoolClass
+      : "";
+  const linkedApi = useApi(
+    () => classSubjectService.list({ class: activeClass }),
+    [activeClass],
+    { skip: !activeClass },
+  );
 
   const rows = asArray(data).map((link) => {
     const schoolClass = link.schoolClass;
@@ -50,9 +67,9 @@ export default function ClassSubjectPage() {
     };
   });
 
-  const filtered = rows.filter((row) =>
-    row.__search.includes(search.toLowerCase()),
-  );
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
   const classOptions = asArray(classesApi.data).map((schoolClass) => ({
     value: schoolClass._id,
@@ -144,6 +161,22 @@ export default function ClassSubjectPage() {
     }
   };
 
+  const linkedIds = new Set(
+    activeClass
+      ? asArray(linkedApi.data).map((l) => String(l.subject?._id ?? l.subject))
+      : [],
+  );
+  const bulkOptions = subjectOptions.filter((o) => !linkedIds.has(String(o.value)));
+
+  // Single form: hide linked subjects, but keep the one being edited.
+  const editedSubject = selected
+    ? String(selected.subject?._id ?? selected.subject)
+    : "";
+  const singleOptions = subjectOptions.filter(
+    (o) =>
+      !linkedIds.has(String(o.value)) || String(o.value) === editedSubject,
+  );
+
   const toggleBulkSubject = (subjectId) => {
     setBulkForm((prev) => {
       const exists = prev.subjects.includes(subjectId);
@@ -208,9 +241,14 @@ export default function ClassSubjectPage() {
         subtitle="Subjects assigned to each class"
         actionLabel="Link Class Subject"
         onAdd={openCreate}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search class subjects..."
+        pick={{
+          list,
+          name: "classsubject-class",
+          groupLabel: "Choose a class to view...",
+          options: classOptions,
+          idleTitle: "Pick a class to see its subjects",
+          idleHint: "Choose a class above to load the subjects linked to it.",
+        }}
         toolbar={
           <Button variant="secondary" onClick={openBulk}>
             Bulk Link Subjects
@@ -239,7 +277,13 @@ export default function ClassSubjectPage() {
           label="Class"
           name="schoolClass"
           value={form.schoolClass}
-          onChange={set("schoolClass")}
+          onChange={(e) =>
+            setForm((prev) => ({
+              ...prev,
+              schoolClass: e.target.value,
+              subject: "",
+            }))
+          }
           options={classOptions}
           placeholder="Select class"
           required
@@ -249,8 +293,15 @@ export default function ClassSubjectPage() {
           name="subject"
           value={form.subject}
           onChange={set("subject")}
-          options={subjectOptions}
-          placeholder="Select subject"
+          options={form.schoolClass ? singleOptions : []}
+          disabled={!form.schoolClass}
+          placeholder={
+            !form.schoolClass
+              ? "Pick a class first"
+              : linkedApi.loading
+                ? "Loading..."
+                : "Select subject"
+          }
           required
         />
         <Toggle
@@ -292,7 +343,11 @@ export default function ClassSubjectPage() {
           name="bulkSchoolClass"
           value={bulkForm.schoolClass}
           onChange={(e) =>
-            setBulkForm((prev) => ({ ...prev, schoolClass: e.target.value }))
+            setBulkForm((prev) => ({
+              ...prev,
+              schoolClass: e.target.value,
+              subjects: [],
+            }))
           }
           options={classOptions}
           placeholder="Select class"
@@ -303,10 +358,16 @@ export default function ClassSubjectPage() {
             Subjects <span className="text-danger">*</span>
           </label>
           <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100">
-            {subjectOptions.length === 0 ? (
-              <p className="p-3 text-sm text-slate-gray">No subjects found.</p>
+            {!bulkForm.schoolClass ? (
+              <p className="p-3 text-sm text-slate-gray">Pick a class first.</p>
+            ) : linkedApi.loading ? (
+              <p className="p-3 text-sm text-slate-gray">Loading subjects...</p>
+            ) : bulkOptions.length === 0 ? (
+              <p className="p-3 text-sm text-slate-gray">
+                Every subject is already linked to this class.
+              </p>
             ) : (
-              subjectOptions.map((option) => (
+              bulkOptions.map((option) => (
                 <label
                   key={option.value}
                   className="flex items-center gap-3 px-3 py-2 text-sm text-primary hover:bg-gray-50 cursor-pointer"

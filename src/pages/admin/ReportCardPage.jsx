@@ -20,8 +20,14 @@ import ReportCardView from "../../components/ReportCardView";
 import ClassReportCards from "../../components/ClassReportCards";
 
 export default function ReportCardPage() {
-  const studentsApi = useApi(studentService.list);
   const classesApi = useApi(classService.list);
+  const [studentClass, setStudentClass] = useState("");
+  // Students load only after a class is chosen on the single-student tab.
+  const studentsApi = useApi(
+    () => studentService.list({ class: studentClass }),
+    [studentClass],
+    { skip: !studentClass },
+  );
 
   const [activeTab, setActiveTab] = useState("class");
   const [studentId, setStudentId] = useState("");
@@ -29,7 +35,7 @@ export default function ReportCardPage() {
   const [cardLoading, setCardLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  const studentOptions = asArray(studentsApi.data).map((student) => ({
+  const studentOptions = (studentClass ? asArray(studentsApi.data) : []).map((student) => ({
     value: student._id,
     label: `${displayName(student.user || student)}${student.admissionNumber ? ` (${student.admissionNumber})` : ""}`,
   }));
@@ -68,7 +74,7 @@ export default function ReportCardPage() {
     }
   };
 
-  if (studentsApi.loading || classesApi.loading) {
+  if (classesApi.loading) {
     return <Loader text="Loading..." />;
   }
   if (studentsApi.error) return <ErrorState onRetry={studentsApi.refetch} />;
@@ -112,6 +118,20 @@ export default function ReportCardPage() {
             <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
               <div className="flex-1">
                 <Select
+                  label="Class"
+                  name="student-class"
+                  value={studentClass}
+                  onChange={(e) => {
+                    setStudentClass(e.target.value);
+                    setStudentId("");
+                    setCard(null);
+                  }}
+                  options={classOptions}
+                  placeholder="Select a class"
+                />
+              </div>
+              <div className="flex-1">
+                <Select
                   label="Student"
                   name="student"
                   value={studentId}
@@ -120,7 +140,14 @@ export default function ReportCardPage() {
                     setCard(null);
                   }}
                   options={studentOptions}
-                  placeholder="Select a student"
+                  disabled={!studentClass}
+                  placeholder={
+                    !studentClass
+                      ? "Pick a class first"
+                      : studentsApi.loading
+                        ? "Loading..."
+                        : "Select a student"
+                  }
                 />
               </div>
               <Button

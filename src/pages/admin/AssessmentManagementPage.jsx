@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { FaBan, FaCheckCircle, FaEye, FaTrashAlt } from "react-icons/fa";
 
 import assessmentService from "../../services/assessmentService";
-import adminService from "../../services/adminService";
+import classService from "../../services/classService";
+import usePickToLoad from "../../hooks/usePickToLoad";
 import useApi from "../../hooks/useApi";
 import { asArray, classLabel, displayName } from "../../utils/apiData";
 import formatDate from "../../utils/formatDate";
@@ -13,14 +14,17 @@ import Modal from "../../components/ui/Modal";
 import ConfirmDeleteModal from "../../components/modals/ConfirmDeleteModal";
 import Button from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
-import Select from "../../components/ui/Select";
 import StatusBadge from "../../components/common/StatusBadge";
 
 export default function AssessmentManagementPage() {
-  const { data, loading, error, refetch } = useApi(assessmentService.list);
-  const { data: usersData } = useApi(adminService.getUsers, []);
-  const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("");
+  const list = usePickToLoad({
+    storageKey: "assessments",
+    fetcher: assessmentService.list,
+    groupParams: (group) => ({ class: group }),
+    globalSearch: false,
+  });
+  const { data, loading, error, refetch } = list;
+  const classesApi = useApi(classService.list);
   const [viewOpen, setViewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -28,27 +32,9 @@ export default function AssessmentManagementPage() {
 
   const rows = asArray(data).map((assessment) => {
     const classSubject = assessment.classSubject || {};
-    const usersMap = {}; // lightweight per-row map fallback
-    // build usersMap from usersData if available
-    if (Array.isArray(usersData)) {
-      usersData.forEach((u) => {
-        const id = u._id || u.id;
-        if (id) usersMap[id] = u;
-      });
-    }
-
-    const rawTeacher = assessment.teacher?.user || assessment.teacher;
-    let teacherName = displayName(rawTeacher);
-    if ((!teacherName || typeof rawTeacher === "string") && rawTeacher) {
-      const id =
-        typeof rawTeacher === "string"
-          ? rawTeacher
-          : rawTeacher._id || rawTeacher.id;
-      if (id) {
-        const userObj = usersMap[id];
-        if (userObj) teacherName = displayName(userObj);
-      }
-    }
+    const teacherName = displayName(
+      assessment.teacher?.user || assessment.teacher,
+    );
     return {
       _id: assessment._id,
       title: assessment.title || "N/A",
@@ -64,25 +50,9 @@ export default function AssessmentManagementPage() {
     };
   });
 
-  const classes = useMemo(() => {
-    const seen = new Set();
-    const list = [];
-    rows.forEach((row) => {
-      if (row.class && row.class !== "N/A") {
-        if (!seen.has(row.class)) {
-          seen.add(row.class);
-          list.push(row.class);
-        }
-      }
-    });
-    return list.sort();
-  }, [rows]);
-
-  const filtered = rows.filter((row) => {
-    const matchesSearch = row.__search.includes(search.toLowerCase());
-    const matchesClass = !classFilter || row.class === classFilter;
-    return matchesSearch && matchesClass;
-  });
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
   const togglePublish = async (row) => {
     setBusyId(row._id);
@@ -172,9 +142,17 @@ export default function AssessmentManagementPage() {
       <ManagePage
         title="Assessment Management"
         subtitle="Review, publish, or remove assessments created by teachers"
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search assessments..."
+        pick={{
+          list,
+          name: "assessment-class",
+          groupLabel: "Choose a class to view...",
+          options: asArray(classesApi.data).map((c) => ({
+            value: c._id,
+            label: classLabel(c),
+          })),
+          idleTitle: "Pick a class to see its assessments",
+          idleHint: "Choose a class above to load its tests and exams.",
+        }}
         columns={columns}
         rows={filtered}
         loading={loading}
@@ -182,20 +160,6 @@ export default function AssessmentManagementPage() {
         onRetry={refetch}
         emptyTitle="No assessments found"
         emptyDescription="Assessments created by teachers will appear here."
-        toolbar={
-          <div className="w-48">
-            <Select
-              name="class-filter"
-              value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              options={[
-                { value: "", label: "All Classes" },
-                ...classes.map((c) => ({ value: c, label: c })),
-              ]}
-              placeholder="Filter by Class"
-            />
-          </div>
-        }
       />
 
       <Modal

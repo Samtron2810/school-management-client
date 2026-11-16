@@ -3,16 +3,16 @@ import toast from "react-hot-toast";
 import { FaEdit, FaFileUpload } from "react-icons/fa";
 
 import studentService from "../../services/studentService";
-import enrollmentService from "../../services/enrollmentService";
 import parentService from "../../services/parentService";
 import classService from "../../services/classService";
 import ConfirmDeleteModal from "../../components/modals/ConfirmDeleteModal";
 import useApi from "../../hooks/useApi";
-import { asArray, displayName, classLabel, idOf } from "../../utils/apiData";
-import suggestId from "../../utils/idSuggestion";
+import usePickToLoad from "../../hooks/usePickToLoad";
+import { asArray, displayName, classLabel } from "../../utils/apiData";
 
 import PageHeader from "../../components/common/PageHeader";
-import SearchInput from "../../components/common/SearchInput";
+import PickToLoadBar from "../../components/common/PickToLoadBar";
+import PickPrompt from "../../components/common/PickPrompt";
 import Loader from "../../components/common/Loader";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
@@ -25,8 +25,6 @@ import Select from "../../components/ui/Select";
 import Button from "../../components/ui/Button";
 import StatusBadge from "../../components/common/StatusBadge";
 import BulkStudentImport from "../../components/students/BulkStudentImport";
-
-const ID_PREFIX = "STU-";
 
 const emptyForm = {
   firstName: "",
@@ -42,43 +40,44 @@ const emptyForm = {
 };
 
 export default function StudentManagementPage() {
-  const { data, loading, error, refetch } = useApi(studentService.list);
-  const enrollmentsApi = useApi(enrollmentService.list);
+  const list = usePickToLoad({
+    storageKey: "students",
+    fetcher: studentService.list,
+    groupParams: (group) =>
+      group === "unassigned" || group === "inactive"
+        ? { status: group }
+        : { class: group },
+  });
+  const { data, loading, error, refetch } = list;
   const classesApi = useApi(classService.list);
-  const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [linkedParents, setLinkedParents] = useState([]);
-  const [loadingLinks, setLoadingLinks] = useState(false);
+  const [linkedParents, setLinkedParents] = useState({ id: null, rows: [] });
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [linkToUnlink, setLinkToUnlink] = useState(null);
 
   useEffect(() => {
-    if (selected) {
-      setLoadingLinks(true);
-      parentService
-        .getParentsOfStudent(selected._id)
-        .then((data) => setLinkedParents(asArray(data)))
-        .catch(() => setLinkedParents([]))
-        .finally(() => setLoadingLinks(false));
-    } else {
-      setLinkedParents([]);
-    }
+    if (!selected) return undefined;
+    let cancelled = false;
+    parentService
+      .getParentsOfStudent(selected._id)
+      .then((res) => !cancelled && setLinkedParents({ id: selected._id, rows: asArray(res) }))
+      .catch(() => !cancelled && setLinkedParents({ id: selected._id, rows: [] }));
+    return () => {
+      cancelled = true;
+    };
   }, [selected]);
 
-  // The server auto-generates admission numbers from School Settings when
-  // the field is left blank — pre-fill the next sequential ID as a hint.
+  const loadingLinks = Boolean(selected) && linkedParents.id !== selected._id;
+  const parentRows = selected && !loadingLinks ? linkedParents.rows : [];
+
+  // Blank admission number = the server generates the next one.
   const openForm = () => {
     setSelected(null);
-    const existingIds = asArray(data).map((student) => student.admissionNumber);
-    setForm({
-      ...emptyForm,
-      admissionNumber: suggestId(ID_PREFIX, existingIds),
-    });
+    setForm(emptyForm);
     setFormOpen(true);
   };
 
@@ -105,29 +104,12 @@ export default function StudentManagementPage() {
     setFormOpen(true);
   };
 
-  // Map each student to their class via their most recent active enrollment.
-  const classByStudent = new Map();
-  asArray(enrollmentsApi.data).forEach((enrollment) => {
-    if (enrollment.status !== "Active") return;
-    const studentId = idOf(enrollment.student);
-    // Keep the most recently created active enrollment if there's more than one.
-    const existing = classByStudent.get(studentId);
-    if (
-      !existing ||
-      new Date(enrollment.createdAt) > new Date(existing.createdAt)
-    ) {
-      classByStudent.set(studentId, {
-        label: classLabel(enrollment.schoolClass),
-        createdAt: enrollment.createdAt,
-      });
-    }
-  });
-
   const rows = asArray(data).map((student) => {
     const user = student.user || student;
     const name = displayName(user);
-    const classInfo = classByStudent.get(student._id);
-    const className = classInfo ? classInfo.label : "Unassigned";
+    const className = student.currentClass
+      ? classLabel(student.currentClass)
+      : "Unassigned";
     return {
       _id: student._id,
       name,
@@ -139,17 +121,16 @@ export default function StudentManagementPage() {
       className,
       __doc: student,
       __search:
-        `${name} ${user.username} ${user.email} ${student.admissionNumber} ${className}`.toLowerCase(),
+        `${name} ${user.username} ${user.email} ${student.admissionNumber}`.toLowerCase(),
     };
   });
 
-  const filtered = rows.filter((row) => {
-    const matchesSearch = row.__search.includes(search.toLowerCase());
-    const matchesClass = !classFilter || row.className === classFilter;
-    return matchesSearch && matchesClass;
-  });
+  // Group mode: the search box narrows the loaded class. Search mode: the
+  // server already matched, so show everything it returned.
+  const filtered = list.localSearch
+    ? rows.filter((row) => row.__search.includes(list.localSearch))
+    : rows;
 
-  // Group filtered rows by class, "Unassigned" last.
   const groups = new Map();
   filtered.forEach((row) => {
     if (!groups.has(row.className)) groups.set(row.className, []);
@@ -160,6 +141,15 @@ export default function StudentManagementPage() {
     if (b === "Unassigned") return -1;
     return a.localeCompare(b);
   });
+
+  const groupOptions = [
+    ...asArray(classesApi.data).map((c) => ({
+      value: c._id,
+      label: classLabel(c),
+    })),
+    { value: "unassigned", label: "Unassigned (no class yet)" },
+    { value: "inactive", label: "Inactive students" },
+  ];
 
   const columns = [
     { header: "Name", accessor: "name" },
@@ -241,40 +231,40 @@ export default function StudentManagementPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search students..."
-        />
-        <Select
-          name="class-filter"
-          value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value)}
-          options={[
-            { value: "", label: "All Classes" },
-            ...asArray(classesApi.data).map((c) => ({
-              value: classLabel(c),
-              label: classLabel(c),
-            })),
-          ]}
-          placeholder="Filter by Class"
-        />
-      </div>
+      <PickToLoadBar
+        name="student-group"
+        groupLabel="Choose a class to view..."
+        options={groupOptions}
+        list={list}
+        searchPlaceholder="Or type 2+ letters to find any student..."
+      />
 
-      {loading || enrollmentsApi.loading || classesApi.loading ? (
+      {list.idle ? (
+        <PickPrompt
+          title="Pick a class to see its students"
+          hint="Choose a class, Unassigned or Inactive above — or type at least 2 letters to search every student."
+          tooShort={list.tooShort}
+        />
+      ) : loading ? (
         <Loader text="Loading students..." />
       ) : error ? (
         <ErrorState description={error?.message} onRetry={refetch} />
       ) : filtered.length === 0 ? (
         <EmptyState
           title="No students found"
-          description="Register your first student to get started."
-          actionLabel="Add Student"
-          onAction={openForm}
+          description={
+            list.mode === "search"
+              ? "No student matches that search."
+              : "Nothing in this group."
+          }
         />
       ) : (
         <div className="space-y-6">
+          {list.mode === "search" && filtered.length >= 50 && (
+            <p className="text-xs text-slate-gray">
+              Showing the first 50 matches — type more to narrow down.
+            </p>
+          )}
           {sortedGroupNames.map((className) => (
             <div key={className}>
               <h3 className="text-sm font-semibold text-primary mb-2">
@@ -294,7 +284,6 @@ export default function StudentManagementPage() {
         onClose={() => setBulkOpen(false)}
         onDone={() => {
           refetch();
-          enrollmentsApi.refetch();
         }}
       />
 
@@ -421,13 +410,13 @@ export default function StudentManagementPage() {
             </h4>
             {loadingLinks ? (
               <p className="text-xs text-slate-gray">Loading links...</p>
-            ) : linkedParents.length === 0 ? (
+            ) : parentRows.length === 0 ? (
               <p className="text-xs text-slate-gray">
                 No linked parents found.
               </p>
             ) : (
               <ul className="space-y-2">
-                {linkedParents.map((item) => (
+                {parentRows.map((item) => (
                   <li
                     key={item._id}
                     className="flex items-center justify-between p-2 rounded-lg bg-gray-50 text-xs"
@@ -472,7 +461,7 @@ export default function StudentManagementPage() {
             const updated = await parentService.getParentsOfStudent(
               selected._id,
             );
-            setLinkedParents(asArray(updated));
+            setLinkedParents({ id: selected._id, rows: asArray(updated) });
           } catch {
             toast.error("Failed to unlink parent");
           } finally {
