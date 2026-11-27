@@ -274,7 +274,7 @@ export default function TeacherAssignmentPage() {
         onClose={() => setDeleteOpen(false)}
         onConfirm={handleDelete}
         title="Remove Assignment"
-        message={`Remove ${selected?.teacher?.user ? `${selected.teacher.user.firstName || ""} ${selected.teacher.user.lastName || ""}`.trim() : "this teacher"}'s assignment to ${selected?.subject?.name || "subject"} (${selected?.schoolClass?.className || ""} ${selected?.schoolClass?.arm || ""})? The server will refuse while assessments or attendance reference it.`}
+        message={`Remove ${selected?.teacher?.user ? displayName(selected.teacher.user) || "this teacher" : "this teacher"}'s assignment to ${selected?.subject?.name || "subject"} (${selected?.schoolClass?.className || ""} ${selected?.schoolClass?.arm || ""})? The server will refuse while assessments or attendance reference it.`}
       />
     </>
   );

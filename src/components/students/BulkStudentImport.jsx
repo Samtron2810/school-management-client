@@ -174,11 +174,12 @@ export default function BulkStudentImport({ isOpen, onClose, onDone }) {
   };
 
   const downloadLogins = () => {
-    const header = ["Admission Number", "First Name", "Surname", "Class", "Username", "Password"];
+    const header = ["Admission Number", "Surname", "First Name", "Other Name", "Class", "Username", "Password"];
     const body = outcome.created.map((c) => [
       c.admissionNumber,
-      c.source.firstName,
       c.source.lastName,
+      c.source.firstName,
+      c.source.otherName || "",
       c.class || "",
       c.username,
       c.password || "(set in your file)",
@@ -189,11 +190,12 @@ export default function BulkStudentImport({ isOpen, onClose, onDone }) {
   const downloadProblems = () => {
     const body = outcome.failed.map((f) => [
       f.source.line,
-      f.source.firstName,
       f.source.lastName,
+      f.source.firstName,
+      f.source.otherName || "",
       f.errors.join("; "),
     ]);
-    downloadCsv("students-not-added.csv", [["Row", "First Name", "Surname", "Problem"], ...body]);
+    downloadCsv("students-not-added.csv", [["Row", "Surname", "First Name", "Other Name", "Problem"], ...body]);
   };
 
   const shown = onlyProblems ? rows.filter((r) => r.problems.length > 0) : rows;
@@ -259,7 +261,7 @@ export default function BulkStudentImport({ isOpen, onClose, onDone }) {
               onChange={(e) => setPasted(e.target.value)}
               rows={9}
               spellCheck={false}
-              placeholder={"In Excel or Sheets, select the cells including the heading row, copy, and paste here.\n\nFirst Name\tSurname\tGender\tDate of Birth\tClass\nAda\tObi\tFemale\t05/03/2014\tJSS 1 A"}
+              placeholder={"In Excel or Sheets, select the cells including the heading row, copy, and paste here.\n\nSurname\tFirst Name\tOther Name\tGender\tDate of Birth\tClass\nObi\tAda\tGrace\tFemale\t05/03/2014\tJSS 1 A"}
               className="w-full rounded-lg border border-gray-200 p-3 text-sm font-mono focus:outline-none focus:border-accent"
             />
           )}
@@ -274,10 +276,12 @@ export default function BulkStudentImport({ isOpen, onClose, onDone }) {
           <div className="rounded-lg bg-gray-50 p-3 text-xs text-slate-gray space-y-1">
             <p>
               <span className="font-semibold text-primary">Required columns:</span>{" "}
-              First Name, Surname, Gender, Date of Birth (DD/MM/YYYY).
+              Surname, First Name, Gender. Names are saved and shown as
+              "Surname First name Other name".
             </p>
             <p>
-              <span className="font-semibold text-primary">Optional:</span> Other Name, Class
+              <span className="font-semibold text-primary">Optional:</span> Other Name, Date of
+              Birth (DD/MM/YYYY), Class
               (e.g. JSS 1 A — enrols them in the current term), Admission Number, Phone, Address,
               Username, Email, Password.
             </p>
@@ -337,7 +341,7 @@ export default function BulkStudentImport({ isOpen, onClose, onDone }) {
                   <tr key={r.line} className={r.problems.length ? "bg-danger/5" : ""}>
                     <td className="px-3 py-2 text-slate-gray">{r.line}</td>
                     <td className="px-3 py-2 text-primary">
-                      {[r.firstName, r.otherName, r.lastName].filter(Boolean).join(" ") || "—"}
+                      {[r.lastName, r.firstName, r.otherName].filter(Boolean).join(" ") || "—"}
                     </td>
                     <td className="px-3 py-2">{r.gender || "—"}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{r.dateOfBirth || "—"}</td>
@@ -424,7 +428,7 @@ export default function BulkStudentImport({ isOpen, onClose, onDone }) {
                   <li key={f.source.line} className="px-3 py-2">
                     <span className="text-slate-gray">Row {f.source.line}</span>{" "}
                     <span className="text-primary">
-                      {f.source.firstName} {f.source.lastName}
+                      {[f.source.lastName, f.source.firstName, f.source.otherName].filter(Boolean).join(" ")}
                     </span>
                     : <span className="text-danger">{f.errors.join("; ")}</span>
                   </li>

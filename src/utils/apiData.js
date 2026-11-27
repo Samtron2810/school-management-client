@@ -20,14 +20,32 @@ export function idOf(value) {
   return value._id || value.id || "";
 }
 
-// Full display name for user docs (firstName/lastName/otherName/fullName).
+// Full display name for user docs: "Surname Firstname Othername".
+// Built from the parts when present so a stale cached `name`/`fullName`
+// never shows the old order.
+export function formatFullName(user) {
+  if (!user || typeof user !== "object") return "";
+  return [user.lastName, user.firstName, user.otherName]
+    .map((part) => String(part ?? "").trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function displayName(user) {
   if (!user || typeof user !== "object") return user || "";
-  if (user.fullName || user.name) return user.fullName || user.name;
-  return [user.firstName, user.otherName, user.lastName]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
+  return formatFullName(user) || user.fullName || user.name || "";
+}
+
+// A→Z by surname, then first name, then other name (case-insensitive).
+const nameCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+export function compareByName(a, b) {
+  const part = (user, key) => String(user?.[key] ?? "").trim();
+  return (
+    nameCollator.compare(part(a, "lastName"), part(b, "lastName")) ||
+    nameCollator.compare(part(a, "firstName"), part(b, "firstName")) ||
+    nameCollator.compare(part(a, "otherName"), part(b, "otherName"))
+  );
 }
 
 // Human-readable class label: "JSS 1 A", "SSS 2", etc.

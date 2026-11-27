@@ -211,17 +211,17 @@ export default function TeacherManagementPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
+            label="Surname"
+            name="lastName"
+            value={form.lastName}
+            onChange={set("lastName")}
+            required
+          />
+          <Input
             label="First Name"
             name="firstName"
             value={form.firstName}
             onChange={set("firstName")}
-            required
-          />
-          <Input
-            label="Last Name"
-            name="lastName"
-            value={form.lastName}
-            onChange={set("lastName")}
             required
           />
         </div>

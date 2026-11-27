@@ -21,13 +21,12 @@ const ALIASES = {
   address: ["address", "homeaddress"],
 };
 
-export const REQUIRED_FIELDS = ["firstName", "lastName", "gender", "dateOfBirth"];
+export const REQUIRED_FIELDS = ["lastName", "firstName", "gender"];
 
 const FIELD_LABELS = {
-  firstName: "First Name",
   lastName: "Surname",
+  firstName: "First Name",
   gender: "Gender",
-  dateOfBirth: "Date of Birth",
 };
 
 const headerKey = (value) =>
@@ -225,11 +224,13 @@ export function matrixToStudents(matrix) {
     };
 
     const problems = [];
-    if (!student.firstName) problems.push("First name is required");
     if (!student.lastName) problems.push("Surname is required");
+    if (!student.firstName) problems.push("First name is required");
     if (!["Male", "Female"].includes(student.gender))
       problems.push("Gender must be Male or Female");
-    if (!student.dateOfBirth) problems.push("Date of birth is missing or not a valid date");
+    // Date of birth is optional; flag it only when filled in but unreadable.
+    if (cellText(raw.dateOfBirth) && !student.dateOfBirth)
+      problems.push("Date of birth is not a valid date");
     if (raw.admissionDate && !student.admissionDate)
       problems.push("Admission date is not a valid date");
     student.problems = problems;
@@ -263,8 +264,9 @@ export function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
+// Name columns follow "Surname, First Name, Other Name".
 export const TEMPLATE_ROWS = [
-  ["First Name", "Surname", "Other Name", "Gender", "Date of Birth (DD/MM/YYYY)", "Class", "Admission Number", "Phone"],
-  ["Ada", "Obi", "Grace", "Female", "05/03/2014", "JSS 1 A", "", ""],
-  ["Tunde", "Bello", "", "Male", "21/11/2013", "JSS 1 A", "", ""],
+  ["Surname", "First Name", "Other Name", "Gender", "Date of Birth (DD/MM/YYYY)", "Class", "Admission Number", "Phone"],
+  ["Bello", "Tunde", "", "Male", "21/11/2013", "JSS 1 A", "", ""],
+  ["Obi", "Ada", "Grace", "Female", "05/03/2014", "JSS 1 A", "", ""],
 ];

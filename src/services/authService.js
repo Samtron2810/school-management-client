@@ -6,15 +6,14 @@ import {
   removeStorageItem,
   setStorageItem,
 } from "../utils/storage";
+import { formatFullName } from "../utils/apiData";
 
 // Backend users expose firstName/lastName/fullName, not `name` — normalize so
 // the UI (Header greeting, avatars) can rely on `user.name`.
+// Format: "Surname Firstname Othername" (parts win over any cached name).
 function normalizeUser(user) {
   if (!user || typeof user !== "object") return user;
-  const name =
-    user.name ||
-    user.fullName ||
-    [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+  const name = formatFullName(user) || user.fullName || user.name;
   return name && name !== user.name ? { ...user, name } : user;
 }
 

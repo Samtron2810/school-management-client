@@ -8,7 +8,7 @@ import classService from "../../services/classService";
 import ConfirmDeleteModal from "../../components/modals/ConfirmDeleteModal";
 import useApi from "../../hooks/useApi";
 import usePickToLoad from "../../hooks/usePickToLoad";
-import { asArray, displayName, classLabel } from "../../utils/apiData";
+import { asArray, displayName, classLabel, compareByName } from "../../utils/apiData";
 
 import PageHeader from "../../components/common/PageHeader";
 import PickToLoadBar from "../../components/common/PickToLoadBar";
@@ -131,11 +131,16 @@ export default function StudentManagementPage() {
     ? rows.filter((row) => row.__search.includes(list.localSearch))
     : rows;
 
+  // A→Z by surname inside each class group.
   const groups = new Map();
-  filtered.forEach((row) => {
-    if (!groups.has(row.className)) groups.set(row.className, []);
-    groups.get(row.className).push(row);
-  });
+  [...filtered]
+    .sort((a, b) =>
+      compareByName(a.__doc.user || a.__doc, b.__doc.user || b.__doc),
+    )
+    .forEach((row) => {
+      if (!groups.has(row.className)) groups.set(row.className, []);
+      groups.get(row.className).push(row);
+    });
   const sortedGroupNames = [...groups.keys()].sort((a, b) => {
     if (a === "Unassigned") return 1;
     if (b === "Unassigned") return -1;
@@ -191,7 +196,8 @@ export default function StudentManagementPage() {
           email: form.email,
           admissionNumber: form.admissionNumber || undefined,
           gender: form.gender,
-          dateOfBirth: form.dateOfBirth || undefined,
+          // Blank clears a saved date of birth.
+          dateOfBirth: form.dateOfBirth || null,
           admissionDate: form.admissionDate || undefined,
           isActive: form.isActive,
         };
@@ -299,17 +305,17 @@ export default function StudentManagementPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
+            label="Surname"
+            name="lastName"
+            value={form.lastName}
+            onChange={set("lastName")}
+            required
+          />
+          <Input
             label="First Name"
             name="firstName"
             value={form.firstName}
             onChange={set("firstName")}
-            required
-          />
-          <Input
-            label="Last Name"
-            name="lastName"
-            value={form.lastName}
-            onChange={set("lastName")}
             required
           />
         </div>
@@ -367,7 +373,7 @@ export default function StudentManagementPage() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Date of Birth"
+            label="Date of Birth (optional)"
             name="dateOfBirth"
             type="date"
             value={form.dateOfBirth}
