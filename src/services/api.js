@@ -11,7 +11,7 @@ const api = axios.create({
   },
 });
 
-// Separate client (no interceptors) for the silent refresh — avoids interceptor recursion.
+// Separate client (no interceptors) for refresh / CSRF calls — avoids interceptor recursion.
 const refreshClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -20,21 +20,68 @@ const refreshClient = axios.create({
   },
 });
 
-async function refreshSessionToken() {
+const isCsrfError = (error) =>
+  error?.response?.status === 403 &&
+  (error.response.data?.code === "EBADCSRFTOKEN" ||
+    /csrf/i.test(error.response.data?.message || ""));
+
+// Fresh CSRF token bound to the current refresh-token cookie. Also re-sets
+// the CSRF cookie, which heals sessions where the browser dropped it.
+// Single-flight: concurrent failures share one request.
+let csrfPromise = null;
+function renewCsrfToken() {
+  if (!csrfPromise) {
+    csrfPromise = refreshClient
+      .get("/auth/csrf-token")
+      .then(({ data: envelope }) => {
+        const token = (envelope?.data ?? envelope)?.csrfToken;
+        if (token) setStorageItem(CSRF_KEY, token);
+        return token || null;
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
+}
+
+async function postRefresh() {
   const csrfToken = getStorageItem(CSRF_KEY);
-  const { data: envelope } = await refreshClient.post(
+  return refreshClient.post(
     "/auth/refresh-token",
     {},
     { headers: csrfToken ? { "x-csrf-token": csrfToken } : {} },
   );
+}
 
-  const payload = envelope?.data ?? envelope;
-  if (payload?.accessToken) {
-    setStorageItem(TOKEN_KEY, payload.accessToken);
-    if (payload.csrfToken) setStorageItem(CSRF_KEY, payload.csrfToken);
-    return payload.accessToken;
+// Single-flight: several requests hitting 401 together share one refresh.
+// Parallel refreshes each rotated the refresh token, leaving the stored
+// CSRF token bound to a token the browser no longer holds.
+let refreshPromise = null;
+function refreshSessionToken() {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      let response;
+      try {
+        response = await postRefresh();
+      } catch (error) {
+        if (!isCsrfError(error)) throw error;
+        await renewCsrfToken();
+        response = await postRefresh();
+      }
+
+      const payload = response.data?.data ?? response.data;
+      if (payload?.accessToken) {
+        setStorageItem(TOKEN_KEY, payload.accessToken);
+        if (payload.csrfToken) setStorageItem(CSRF_KEY, payload.csrfToken);
+        return payload.accessToken;
+      }
+      return null;
+    })().finally(() => {
+      refreshPromise = null;
+    });
   }
-  return null;
+  return refreshPromise;
 }
 
 api.interceptors.request.use((config) => {
@@ -60,6 +107,17 @@ api.interceptors.response.use(
   async (error) => {
     const config = error.config || {};
     const status = error.response?.status;
+
+    // Stale/missing CSRF token: get a fresh one and retry once. The request
+    // interceptor picks up the new token on the retry.
+    if (isCsrfError(error) && !config._retriedWithCsrf && !config.skipAuthHandling) {
+      config._retriedWithCsrf = true;
+      try {
+        if (await renewCsrfToken()) return api(config);
+      } catch {
+        // fall through to the normal error path
+      }
+    }
 
     // Auth handling: try one silent token refresh, otherwise clear session.
     // Callers can opt out with { skipAuthHandling: true } (e.g. login, logout).

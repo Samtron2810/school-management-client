@@ -17,6 +17,8 @@ export default function ManagePage({
   subtitle,
   actionLabel,
   onAdd,
+  // Extra header buttons shown before the main action.
+  headerActions = null,
   searchValue,
   onSearchChange,
   searchPlaceholder = "Search...",
@@ -43,8 +45,13 @@ export default function ManagePage({
           title={title}
           subtitle={subtitle}
           actions={
-            actionLabel && onAdd ? (
-              <ActionButton label={actionLabel} icon={FaPlus} onClick={onAdd} />
+            headerActions || (actionLabel && onAdd) ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {headerActions}
+                {actionLabel && onAdd && (
+                  <ActionButton label={actionLabel} icon={FaPlus} onClick={onAdd} />
+                )}
+              </div>
             ) : null
           }
         />

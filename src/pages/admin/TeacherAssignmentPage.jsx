@@ -1,11 +1,12 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FaEdit, FaTrashAlt } from "react-icons/fa";
+import { FaEdit, FaLayerGroup, FaTrashAlt } from "react-icons/fa";
 
 import teacherAssignmentService from "../../services/teacherAssignmentService";
 import teacherService from "../../services/teacherService";
 import classService from "../../services/classService";
 import subjectService from "../../services/subjectService";
+import classSubjectService from "../../services/classSubjectService";
 import usePickToLoad from "../../hooks/usePickToLoad";
 import useApi from "../../hooks/useApi";
 import { asArray, classLabel, displayName } from "../../utils/apiData";
@@ -15,11 +16,13 @@ import FormModal from "../../components/modals/FormModal";
 import ConfirmDeleteModal from "../../components/modals/ConfirmDeleteModal";
 import Select from "../../components/ui/Select";
 import Button from "../../components/ui/Button";
+import BulkTeacherAssign from "../../components/teacherAssignments/BulkTeacherAssign";
 
 const emptyForm = { teacher: "", schoolClass: "", subject: "" };
 
 export default function TeacherAssignmentPage() {
   const [formOpen, setFormOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const list = usePickToLoad({
     storageKey: "teacher-assignments",
     fetcher: teacherAssignmentService.list,
@@ -28,7 +31,11 @@ export default function TeacherAssignmentPage() {
   });
   const { data, loading, error, refetch } = list;
   // The full teacher list is only needed inside the form.
-  const teachersApi = useApi(teacherService.list, [], { skip: !formOpen });
+  const teachersApi = useApi(teacherService.list, [], {
+    skip: !formOpen && !bulkOpen,
+  });
+  // Which subjects each class offers — only for the bulk form.
+  const classSubjectsApi = useApi(classSubjectService.list, [], { skip: !bulkOpen });
   const classesApi = useApi(classService.list);
   const subjectsApi = useApi(subjectService.list);
 
@@ -188,6 +195,15 @@ export default function TeacherAssignmentPage() {
         subtitle="Assign teachers to class subjects: the key used by lessons, attendance and assessments"
         actionLabel="Assign Teacher"
         onAdd={openCreate}
+        headerActions={
+          <Button
+            variant="outline"
+            icon={FaLayerGroup}
+            onClick={() => setBulkOpen(true)}
+          >
+            Bulk Assign
+          </Button>
+        }
         pick={{
           list,
           name: "assignment-class",
@@ -268,6 +284,18 @@ export default function TeacherAssignmentPage() {
           </p>
         )}
       </FormModal>
+
+      <BulkTeacherAssign
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onDone={() => {
+          if (!list.idle) refetch();
+        }}
+        teachers={teachersApi.data}
+        classes={classesApi.data}
+        subjects={subjectsApi.data}
+        classSubjects={classSubjectsApi.data}
+      />
 
       <ConfirmDeleteModal
         isOpen={deleteOpen}

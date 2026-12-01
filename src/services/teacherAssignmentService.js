@@ -5,6 +5,9 @@ import api, { unwrap } from "./api";
 export const teacherAssignmentService = {
   // payload: { teacher, schoolClass, subject } (admin)
   create: (payload) => unwrap(api.post("/teacher-assignments", payload)),
+  // payload: { teacher, classes: [id], subjects: [id], replace?, dryRun? } (admin)
+  // → { teacher, session, term, created, reassigned, skipped, notOffered, counts }
+  bulkAssign: (payload) => unwrap(api.post("/teacher-assignments/bulk", payload)),
   list: (params) => unwrap(api.get("/teacher-assignments", { params })), // admin
   get: (id) => unwrap(api.get(`/teacher-assignments/${id}`)), // admin
   // payload: { teacher?, subject?, schoolClass?, isActive? } (admin)
