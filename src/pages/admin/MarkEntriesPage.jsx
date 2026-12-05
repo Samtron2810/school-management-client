@@ -26,7 +26,7 @@ export default function AdminMarkEntriesPage() {
       // Trigger the fetch (fire-and-forget); returns [] until it resolves,
       // then MarkEntries re-renders once state updates.
       classSubjectService
-        .list({ schoolClass: schoolClassId })
+        .list({ class: schoolClassId })
         .then((data) => {
           const seen = new Set();
           const options = [];
