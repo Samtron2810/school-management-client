@@ -58,6 +58,20 @@ export default function ReportCardPage() {
     }
   };
 
+  const saveComment = async (text) => {
+    const teacherComment = await reportCardService.setComment(studentId, {
+      comment: text,
+    });
+    setCard((prev) => (prev ? { ...prev, teacherComment } : prev));
+    toast.success("Comment saved");
+  };
+
+  const savePosition = async (position) => {
+    const next = await reportCardService.setPosition(studentId, { position });
+    setCard((prev) => (prev ? { ...prev, position: next } : prev));
+    toast.success("Position saved");
+  };
+
   const downloadCard = async () => {
     if (!studentId || !card) return;
     setDownloading(true);
@@ -174,7 +188,11 @@ export default function ReportCardPage() {
             <Loader text="Loading report card..." />
           ) : card ? (
             <Card className="mb-6">
-              <ReportCardView card={card} />
+              <ReportCardView
+                card={card}
+                onSaveComment={saveComment}
+                onSavePosition={savePosition}
+              />
             </Card>
           ) : (
             <EmptyState

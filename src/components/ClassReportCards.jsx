@@ -211,6 +211,24 @@ export default function ClassReportCards({ classOptions }) {
     }
   };
 
+  const saveComment = async (text) => {
+    const teacherComment = await reportCardService.setComment(
+      activeStudentId,
+      { comment: text, ...period },
+    );
+    setActiveCard((prev) => (prev ? { ...prev, teacherComment } : prev));
+    toast.success("Comment saved");
+  };
+
+  const savePosition = async (position) => {
+    const next = await reportCardService.setPosition(activeStudentId, {
+      position,
+      ...period,
+    });
+    setActiveCard((prev) => (prev ? { ...prev, position: next } : prev));
+    toast.success("Position saved");
+  };
+
   const toggleStudentPublish = async (studentId, nextValue) => {
     try {
       await reportCardService.setStudentPublishState(studentId, {
@@ -472,7 +490,11 @@ export default function ClassReportCards({ classOptions }) {
         {cardLoading ? (
           <Loader text="Loading report card..." />
         ) : (
-          <ReportCardView card={activeCard} />
+          <ReportCardView
+            card={activeCard}
+            onSaveComment={saveComment}
+            onSavePosition={savePosition}
+          />
         )}
       </Modal>
     </Card>

@@ -28,6 +28,20 @@ export const reportCardService = {
   setStudentPublishState: (studentId, payload) =>
     unwrap(api.patch(`/report-cards/${studentId}/publish`, payload)),
 
+  // Staff: override the automatic teacher's comment for one student. An
+  // empty comment restores the automatic one. Resolves to the card's new
+  // teacherComment: { text, source: "override" | "auto" | null }.
+  // payload: { comment, session?, term? }
+  setComment: (studentId, payload) =>
+    unwrap(api.put(`/report-cards/${studentId}/comment`, payload)),
+
+  // Staff: set a student's position in class by hand. An empty position
+  // restores the automatic one. Resolves to the card's new position:
+  // { value, source: "override" | "auto" | null }.
+  // payload: { position, session?, term? }
+  setPosition: (studentId, payload) =>
+    unwrap(api.put(`/report-cards/${studentId}/position`, payload)),
+
   // Single-student PDF download. Auth here is a Bearer token (not
   // cookies), so a plain <a href> would be unauthenticated -- this fetches
   // through the authenticated axios instance as a blob instead. Returns a

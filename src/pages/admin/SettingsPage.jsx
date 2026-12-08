@@ -40,6 +40,7 @@ export default function SettingsPage() {
       logoUrl: data.logo?.url || "",
       passingScore: data.passingScore ?? 40,
       gradeBands: (data.gradeBands || []).map((band) => ({ ...band })),
+      commentBands: (data.commentBands || []).map((band) => ({ ...band })),
       scoreComponents: (data.scoreComponents || []).map((component) => ({
         ...component,
       })),
@@ -89,6 +90,26 @@ export default function SettingsPage() {
 
   const removeBand = (index) =>
     update({ gradeBands: form.gradeBands.filter((_, i) => i !== index) });
+
+  const setCommentBand = (index, field, value) =>
+    update({
+      commentBands: form.commentBands.map((band, i) =>
+        i === index ? { ...band, [field]: value } : band,
+      ),
+    });
+
+  const addCommentBand = () =>
+    update({
+      commentBands: [
+        ...form.commentBands,
+        { minScore: 0, maxScore: 100, comment: "" },
+      ],
+    });
+
+  const removeCommentBand = (index) =>
+    update({
+      commentBands: form.commentBands.filter((_, i) => i !== index),
+    });
 
   const setComponent = (index, field, value) =>
     update({
@@ -141,6 +162,17 @@ export default function SettingsPage() {
             gradePoint: Number(band.gradePoint) || 0,
             remark: band.remark || "",
           })),
+        // Only sent when the server returned them, so a stale response
+        // without the field can never wipe the ranges.
+        ...(Array.isArray(data.commentBands) && {
+          commentBands: form.commentBands
+            .filter((band) => band.comment?.trim())
+            .map((band) => ({
+              minScore: Number(band.minScore),
+              maxScore: Number(band.maxScore),
+              comment: band.comment.trim(),
+            })),
+        }),
         scoreComponents: form.scoreComponents
           .filter((component) => component.label)
           .map((component) => ({
@@ -351,6 +383,89 @@ export default function SettingsPage() {
                   className="justify-self-end text-danger hover:bg-red-50 p-2 rounded-lg transition-colors"
                   aria-label="Remove band"
                   title="Remove band"
+                >
+                  <FaTrashAlt />
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Automatic teacher's comment on report cards */}
+        <Card className="lg:col-span-2">
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="text-base font-semibold text-primary">
+              Teacher's Comments
+            </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={FaPlus}
+              onClick={addCommentBand}
+            >
+              Add Range
+            </Button>
+          </div>
+          <p className="text-xs text-slate-gray mb-4">
+            Each report card's teacher's comment is filled in automatically
+            from the student's average, once every subject has scores. Use
+            whole percentages; ranges cannot overlap, and an average in a gap
+            gets no comment (69.9% counts as 69). Teachers can still replace
+            the comment on any student's report card. Remove all ranges to
+            turn automatic comments off.
+          </p>
+
+          <div className="space-y-2">
+            <div className="hidden sm:grid grid-cols-[6rem_6rem_1fr_2.5rem] gap-3 px-1 text-xs font-semibold text-slate-gray uppercase tracking-wide">
+              <span>From %</span>
+              <span>To %</span>
+              <span>Comment</span>
+              <span />
+            </div>
+            {form.commentBands.map((band, index) => (
+              <div
+                key={index}
+                className="grid grid-cols-2 sm:grid-cols-[6rem_6rem_1fr_2.5rem] gap-3 items-center bg-gray-50 rounded-lg p-3"
+              >
+                <Input
+                  aria-label="From percentage"
+                  name={`comment-${index}-min`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={band.minScore}
+                  onChange={(e) =>
+                    setCommentBand(index, "minScore", e.target.value)
+                  }
+                />
+                <Input
+                  aria-label="To percentage"
+                  name={`comment-${index}-max`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={band.maxScore}
+                  onChange={(e) =>
+                    setCommentBand(index, "maxScore", e.target.value)
+                  }
+                />
+                <div className="col-span-2 sm:col-span-1">
+                  <Input
+                    aria-label="Comment"
+                    name={`comment-${index}-text`}
+                    value={band.comment}
+                    onChange={(e) =>
+                      setCommentBand(index, "comment", e.target.value)
+                    }
+                    placeholder="An excellent result. Keep it up."
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeCommentBand(index)}
+                  className="justify-self-end text-danger hover:bg-red-50 p-2 rounded-lg transition-colors"
+                  aria-label="Remove range"
+                  title="Remove range"
                 >
                   <FaTrashAlt />
                 </button>
