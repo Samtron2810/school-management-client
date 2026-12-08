@@ -42,6 +42,12 @@ export const reportCardService = {
   setPosition: (studentId, payload) =>
     unwrap(api.put(`/report-cards/${studentId}/position`, payload)),
 
+  // Admin: edit many positions at once. payload:
+  // { positions: [{ student, position: number | null }], session?, term? }
+  // or { reset: true, session?, term? } to drop every edited position.
+  bulkSetPositions: (schoolClassId, payload) =>
+    unwrap(api.put(`/report-cards/class/${schoolClassId}/positions`, payload)),
+
   // Single-student PDF download. Auth here is a Bearer token (not
   // cookies), so a plain <a href> would be unauthenticated -- this fetches
   // through the authenticated axios instance as a blob instead. Returns a

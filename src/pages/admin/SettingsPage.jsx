@@ -39,6 +39,7 @@ export default function SettingsPage() {
       phoneNumber: data.phoneNumber || "",
       logoUrl: data.logo?.url || "",
       passingScore: data.passingScore ?? 40,
+      positionCap: data.positionCap ?? 12,
       gradeBands: (data.gradeBands || []).map((band) => ({ ...band })),
       commentBands: (data.commentBands || []).map((band) => ({ ...band })),
       scoreComponents: (data.scoreComponents || []).map((component) => ({
@@ -154,6 +155,7 @@ export default function SettingsPage() {
         phoneNumber: form.phoneNumber || undefined,
         logoUrl: form.logoUrl || undefined,
         passingScore: Number(form.passingScore),
+        positionCap: Number(form.positionCap) || 12,
         gradeBands: form.gradeBands
           .filter((band) => band.grade)
           .map((band) => ({
@@ -319,16 +321,32 @@ export default function SettingsPage() {
             result passes at or above the passing score.
           </p>
 
-          <div className="max-w-xs mb-5">
-            <Input
-              label="Passing Score (%)"
-              name="passingScore"
-              type="number"
-              min="0"
-              max="100"
-              value={form.passingScore}
-              onChange={(e) => update({ passingScore: e.target.value })}
-            />
+          <div className="flex flex-col sm:flex-row gap-4 mb-5">
+            <div className="max-w-xs flex-1">
+              <Input
+                label="Passing Score (%)"
+                name="passingScore"
+                type="number"
+                min="0"
+                max="100"
+                value={form.passingScore}
+                onChange={(e) => update({ passingScore: e.target.value })}
+              />
+            </div>
+            <div className="max-w-xs flex-1">
+              <Input
+                label="Lowest Position Allowed"
+                name="positionCap"
+                type="number"
+                min="1"
+                max="1000"
+                value={form.positionCap}
+                onChange={(e) => update({ positionCap: e.target.value })}
+              />
+              <p className="text-xs text-slate-gray mt-1">
+                Anyone ranked lower shows as this number.
+              </p>
+            </div>
           </div>
 
           <div className="space-y-2">

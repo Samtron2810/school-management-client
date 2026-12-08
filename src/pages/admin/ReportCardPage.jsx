@@ -125,7 +125,7 @@ export default function ReportCardPage() {
       </div>
 
       {activeTab === "class" ? (
-        <ClassReportCards classOptions={classOptions} />
+        <ClassReportCards classOptions={classOptions} canBulkEdit />
       ) : (
         <>
           <Card className="mb-6">

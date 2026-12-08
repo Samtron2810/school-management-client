@@ -20,6 +20,7 @@ function PositionCard({ position, onSave }) {
 
   const current = position?.value ?? null;
   const source = position?.source;
+  const max = position?.max ?? 12;
   if (!onSave && current === null) return null;
 
   const save = async (next) => {
@@ -39,7 +40,7 @@ function PositionCard({ position, onSave }) {
     trimmed !== "" &&
     (!Number.isInteger(Number(trimmed)) ||
       Number(trimmed) < 1 ||
-      Number(trimmed) > 1000);
+      Number(trimmed) > max);
 
   return (
     <Card>
@@ -53,7 +54,7 @@ function PositionCard({ position, onSave }) {
           <input
             type="number"
             min="1"
-            max="1000"
+            max={max}
             step="1"
             autoFocus
             aria-label="Position"
@@ -65,7 +66,7 @@ function PositionCard({ position, onSave }) {
             }`}
           />
           <p className="text-xs text-slate-gray">
-            Leave empty to use the automatic position.
+            Highest number allowed is {max}. Leave empty to use the automatic position.
           </p>
           <div className="flex gap-2">
             <Button

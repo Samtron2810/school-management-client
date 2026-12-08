@@ -6,6 +6,7 @@ import {
   FaFileArchive,
   FaLockOpen,
   FaLock,
+  FaListOl,
 } from "react-icons/fa";
 
 import reportCardService from "../services/reportCardService";
@@ -25,6 +26,7 @@ import Badge from "./ui/Badge";
 import Button from "./ui/Button";
 import Select from "./ui/Select";
 import ReportCardView from "./ReportCardView";
+import BulkPositionsModal from "./BulkPositionsModal";
 
 // Blob responses hide the JSON error body; read the server's message from it.
 const blobErrorMessage = async (error, fallback) => {
@@ -38,7 +40,7 @@ const blobErrorMessage = async (error, fallback) => {
 
 // Class-wide report card list + publish controls, shared by the admin and
 // teacher report pages. classOptions: [{ value, label }].
-export default function ClassReportCards({ classOptions }) {
+export default function ClassReportCards({ classOptions, canBulkEdit = false }) {
   const [classId, setClassId] = useState("");
 
   // Session / term default to the current ones; picking others lets staff
@@ -96,6 +98,7 @@ export default function ClassReportCards({ classOptions }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [publishing, setPublishing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const load = async (targetClassId = classId) => {
     if (!targetClassId) return;
@@ -277,6 +280,22 @@ export default function ClassReportCards({ classOptions }) {
     },
     { header: "Subjects", render: (row) => row.subjectCount },
     {
+      header: "Position",
+      render: (row) =>
+        row.position?.value ? (
+          <span className="font-semibold text-primary">
+            {row.position.value}
+            {row.position.source === "override" && (
+              <span className="ml-1 text-[10px] font-medium text-accent">
+                edited
+              </span>
+            )}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+    {
       header: "Status",
       render: (row) =>
         row.isComplete ? (
@@ -420,6 +439,16 @@ export default function ClassReportCards({ classOptions }) {
               )}
             </p>
             <div className="flex flex-wrap items-center gap-2">
+              {canBulkEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={FaListOl}
+                  onClick={() => setBulkOpen(true)}
+                >
+                  Edit Positions
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -476,6 +505,18 @@ export default function ClassReportCards({ classOptions }) {
           </div>
           <DataTable columns={columns} data={students} pageSize={15} />
         </>
+      )}
+
+      {canBulkEdit && (
+        <BulkPositionsModal
+          isOpen={bulkOpen}
+          onClose={() => setBulkOpen(false)}
+          classId={classId}
+          period={period}
+          students={students}
+          max={payload?.positionCap ?? 12}
+          onSaved={() => load()}
+        />
       )}
 
       <Modal
